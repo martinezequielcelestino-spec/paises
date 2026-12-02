@@ -1,7 +1,7 @@
 const path = require("node:path");
 const express = require("express");
 const dotenv = require("dotenv");
-const paisesRoutes = require("./presentation/routes");
+const { paisesRouter, provinciasRouter } = require("./presentation/routes");
 
 dotenv.config();
 
@@ -13,7 +13,8 @@ app.use(express.json());
 app.get("/", (req, res) => {
   res.sendFile(indexPath);
 });
-app.use("/api/paises", paisesRoutes);
+app.use("/api/paises", paisesRouter);
+app.use("/api/provincias", provinciasRouter);
 
 app.use((err, req, res, next) => {
   if (res.headersSent) {

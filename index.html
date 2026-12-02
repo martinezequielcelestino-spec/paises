@@ -100,6 +100,18 @@
     .empty { padding: 32px 10px; color: #758078; text-align: center; }
     .notice { min-height: 20px; margin: 12px 0 0; color: #a33e39; font-size: .88rem; }
     .notice.success { color: #315b45; }
+    .country-select {
+      min-height: 0;
+      padding: 0;
+      background: transparent;
+      color: #315b45;
+      font: inherit;
+      font-weight: 650;
+      text-align: left;
+    }
+
+    .country-select:hover { background: transparent; color: #244734; text-decoration: underline; }
+    tr.selected td { background: #f0f5f0; }
     [hidden] { display: none !important; }
 
     @media (max-width: 560px) {
@@ -146,6 +158,32 @@
         </table>
       </div>
     </section>
+
+    <section id="province-panel" class="panel" aria-labelledby="province-title" hidden>
+      <div class="table-heading">
+        <h2 id="province-title">Provincias</h2>
+        <span id="province-count" class="count"></span>
+      </div>
+      <form id="province-form">
+        <div class="field">
+          <label for="province-description">Descripción</label>
+          <input id="province-description" name="pro_descripcion" type="text" placeholder="Ej. Buenos Aires" required>
+        </div>
+        <div class="form-actions">
+          <button id="province-submit-button" type="submit">Agregar provincia</button>
+          <button id="province-cancel-button" class="secondary" type="button" hidden>Cancelar</button>
+        </div>
+      </form>
+      <p id="province-notice" class="notice" role="status" aria-live="polite"></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">ID</th><th scope="col">Provincia</th><th scope="col">Acciones</th></tr>
+          </thead>
+          <tbody id="province-list"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <script>
@@ -156,8 +194,20 @@
     const submitButton = document.querySelector("#submit-button");
     const cancelButton = document.querySelector("#cancel-button");
     const count = document.querySelector("#count");
+    const provincePanel = document.querySelector("#province-panel");
+    const provinceTitle = document.querySelector("#province-title");
+    const provinceForm = document.querySelector("#province-form");
+    const provinceInput = document.querySelector("#province-description");
+    const provinceList = document.querySelector("#province-list");
+    const provinceCount = document.querySelector("#province-count");
+    const provinceNotice = document.querySelector("#province-notice");
+    const provinceSubmitButton = document.querySelector("#province-submit-button");
+    const provinceCancelButton = document.querySelector("#province-cancel-button");
     let editingId = null;
+    let editingProvinceId = null;
     let countries = [];
+    let provinces = [];
+    let selectedCountry = null;
 
     function showNotice(message, success) {
       notice.textContent = message;
@@ -170,6 +220,18 @@
       document.querySelector("#form-title").textContent = "Nuevo país";
       submitButton.textContent = "Crear país";
       cancelButton.hidden = true;
+    }
+
+    function showProvinceNotice(message, success) {
+      provinceNotice.textContent = message;
+      provinceNotice.classList.toggle("success", Boolean(success));
+    }
+
+    function resetProvinceForm() {
+      editingProvinceId = null;
+      provinceForm.reset();
+      provinceSubmitButton.textContent = "Agregar provincia";
+      provinceCancelButton.hidden = true;
     }
 
     async function request(url, options) {
@@ -205,7 +267,17 @@
         const deleteButton = document.createElement("button");
 
         idCell.textContent = country.pais_id;
-        nameCell.textContent = country.pais_descripcion;
+        const selectButton = document.createElement("button");
+        selectButton.type = "button";
+        selectButton.className = "country-select";
+        selectButton.textContent = country.pais_descripcion;
+        selectButton.setAttribute(
+          "aria-pressed",
+          String(selectedCountry?.pais_id === country.pais_id)
+        );
+        selectButton.addEventListener("click", () => selectCountry(country));
+        nameCell.append(selectButton);
+        row.classList.toggle("selected", selectedCountry?.pais_id === country.pais_id);
         actions.className = "row-actions";
         editButton.type = "button";
         editButton.className = "secondary";
@@ -230,9 +302,97 @@
       });
     }
 
+    function renderProvinces() {
+      provinceList.replaceChildren();
+      provinceCount.textContent = `${provinces.length} ${provinces.length === 1 ? "provincia" : "provincias"}`;
+
+      if (provinces.length === 0) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 3;
+        cell.className = "empty";
+        cell.textContent = "Este país todavía no tiene provincias.";
+        row.append(cell);
+        provinceList.append(row);
+        return;
+      }
+
+      provinces.forEach((province) => {
+        const row = document.createElement("tr");
+        const idCell = document.createElement("td");
+        const descriptionCell = document.createElement("td");
+        const actionsCell = document.createElement("td");
+        const actions = document.createElement("div");
+        const editButton = document.createElement("button");
+        const deleteButton = document.createElement("button");
+
+        idCell.textContent = province.pro_id;
+        descriptionCell.textContent = province.pro_descripcion;
+        actions.className = "row-actions";
+        editButton.type = "button";
+        editButton.className = "secondary";
+        editButton.textContent = "Editar";
+        editButton.addEventListener("click", () => {
+          editingProvinceId = province.pro_id;
+          provinceInput.value = province.pro_descripcion;
+          provinceSubmitButton.textContent = "Guardar cambios";
+          provinceCancelButton.hidden = false;
+          showProvinceNotice("", false);
+          provinceInput.focus();
+        });
+        deleteButton.type = "button";
+        deleteButton.className = "danger";
+        deleteButton.textContent = "Eliminar";
+        deleteButton.addEventListener("click", () => removeProvince(province));
+        actions.append(editButton, deleteButton);
+        actionsCell.append(actions);
+        row.append(idCell, descriptionCell, actionsCell);
+        provinceList.append(row);
+      });
+    }
+
+    async function selectCountry(country) {
+      selectedCountry = country;
+      provincePanel.hidden = false;
+      provinceTitle.textContent = `Provincias de ${country.pais_descripcion}`;
+      resetProvinceForm();
+      provinces = [];
+      renderProvinces();
+      showProvinceNotice("", false);
+      renderCountries();
+      await loadProvinces();
+    }
+
+    async function loadProvinces() {
+      if (!selectedCountry) return;
+      const countryId = selectedCountry.pais_id;
+      try {
+        const result = await request(`/api/paises/${countryId}/provincias`);
+        if (selectedCountry?.pais_id !== countryId) return;
+        provinces = result;
+        renderProvinces();
+      } catch (error) {
+        if (selectedCountry?.pais_id !== countryId) return;
+        provinces = [];
+        renderProvinces();
+        showProvinceNotice(error.message, false);
+      }
+    }
+
     async function loadCountries() {
       try {
+        const selectedId = selectedCountry?.pais_id;
         countries = await request("/api/paises");
+        if (selectedId !== undefined) {
+          selectedCountry = countries.find((country) => country.pais_id === selectedId) || null;
+          if (selectedCountry) {
+            provinceTitle.textContent = `Provincias de ${selectedCountry.pais_descripcion}`;
+          } else {
+            provincePanel.hidden = true;
+            provinces = [];
+            resetProvinceForm();
+          }
+        }
         renderCountries();
       } catch (error) {
         showNotice(error.message, false);
@@ -244,10 +404,28 @@
       try {
         await request(`/api/paises/${country.pais_id}`, { method: "DELETE" });
         if (editingId === country.pais_id) resetForm();
+        if (selectedCountry?.pais_id === country.pais_id) {
+          selectedCountry = null;
+          provinces = [];
+          provincePanel.hidden = true;
+          resetProvinceForm();
+        }
         showNotice("País eliminado.", true);
         await loadCountries();
       } catch (error) {
         showNotice(error.message, false);
+      }
+    }
+
+    async function removeProvince(province) {
+      if (!window.confirm(`¿Eliminar ${province.pro_descripcion}?`)) return;
+      try {
+        await request(`/api/provincias/${province.pro_id}`, { method: "DELETE" });
+        if (editingProvinceId === province.pro_id) resetProvinceForm();
+        showProvinceNotice("Provincia eliminada.", true);
+        await loadProvinces();
+      } catch (error) {
+        showProvinceNotice(error.message, false);
       }
     }
 
@@ -281,6 +459,44 @@
     cancelButton.addEventListener("click", () => {
       resetForm();
       showNotice("", false);
+    });
+
+    provinceForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!selectedCountry) return;
+      const description = provinceInput.value.trim();
+      if (!description) {
+        showProvinceNotice("La descripción de la provincia es obligatoria.", false);
+        provinceInput.focus();
+        return;
+      }
+
+      provinceSubmitButton.disabled = true;
+      try {
+        const editing = editingProvinceId !== null;
+        await request(
+          editing
+            ? `/api/provincias/${editingProvinceId}`
+            : `/api/paises/${selectedCountry.pais_id}/provincias`,
+          {
+            method: editing ? "PUT" : "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pro_descripcion: description })
+          }
+        );
+        resetProvinceForm();
+        showProvinceNotice(editing ? "Provincia actualizada." : "Provincia agregada.", true);
+        await loadProvinces();
+      } catch (error) {
+        showProvinceNotice(error.message, false);
+      } finally {
+        provinceSubmitButton.disabled = false;
+      }
+    });
+
+    provinceCancelButton.addEventListener("click", () => {
+      resetProvinceForm();
+      showProvinceNotice("", false);
     });
 
     loadCountries();
