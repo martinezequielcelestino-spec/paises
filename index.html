@@ -1,1 +1,289 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f2">
+  <title>Países | Administración</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #1d2925;
+      background: #f5f6f2;
+      font-synthesis: none;
+    }
 
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      margin: 0;
+      padding: 48px 24px;
+    }
+
+    main { width: min(900px, 100%); margin: 0 auto; }
+
+    .eyebrow {
+      margin: 0 0 10px;
+      color: #4b745e;
+      font-size: .75rem;
+      font-weight: 750;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.05em; }
+    .intro { margin: 10px 0 30px; color: #66716b; }
+
+    .panel {
+      margin-bottom: 22px;
+      padding: 24px;
+      border: 1px solid #e4e8e1;
+      border-radius: 16px;
+      background: #fff;
+      box-shadow: 0 10px 35px rgb(35 54 43 / 5%);
+    }
+
+    h2 { margin: 0 0 18px; font-size: 1.05rem; }
+
+    form { display: flex; align-items: end; gap: 12px; }
+    .field { flex: 1; }
+    label { display: block; margin-bottom: 8px; font-size: .85rem; font-weight: 650; }
+
+    input {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 13px;
+      border: 1px solid #d9dfd8;
+      border-radius: 8px;
+      color: inherit;
+      font: inherit;
+    }
+
+    input:focus { outline: 3px solid rgb(75 116 94 / 20%); border-color: #4b745e; }
+
+    button {
+      min-height: 42px;
+      padding: 0 15px;
+      border: 0;
+      border-radius: 8px;
+      background: #315b45;
+      color: #fff;
+      cursor: pointer;
+      font: inherit;
+      font-size: .88rem;
+      font-weight: 650;
+      transition: background .15s ease;
+    }
+
+    button:hover { background: #244734; }
+    button:disabled { cursor: wait; opacity: .6; }
+    button.secondary { border: 1px solid #d9dfd8; background: #fff; color: #34423a; }
+    button.secondary:hover { background: #f3f5f1; }
+    button.danger { background: #fff; color: #a33e39; }
+    button.danger:hover { background: #fff2f0; }
+    .form-actions, .row-actions { display: flex; gap: 8px; }
+
+    .table-heading { display: flex; justify-content: space-between; align-items: center; }
+    .table-heading h2 { margin: 0 0 16px; }
+    .count { color: #758078; font-size: .85rem; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { padding: 12px 10px; color: #758078; font-size: .72rem; letter-spacing: .09em; text-transform: uppercase; }
+    td { padding: 14px 10px; border-top: 1px solid #edf0eb; }
+    th:first-child, td:first-child { width: 100px; }
+    th:last-child, td:last-child { width: 190px; text-align: right; }
+    .row-actions { justify-content: flex-end; }
+    .row-actions button { min-height: 34px; padding: 0 10px; font-size: .8rem; }
+    .empty { padding: 32px 10px; color: #758078; text-align: center; }
+    .notice { min-height: 20px; margin: 12px 0 0; color: #a33e39; font-size: .88rem; }
+    .notice.success { color: #315b45; }
+    [hidden] { display: none !important; }
+
+    @media (max-width: 560px) {
+      body { padding: 32px 16px; }
+      .panel { padding: 18px; }
+      form { align-items: stretch; flex-direction: column; }
+      .form-actions button { flex: 1; }
+      th:last-child, td:last-child { width: 150px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Administración</p>
+    <h1>Países</h1>
+    <p class="intro">Crea y mantén el catálogo de países.</p>
+
+    <section class="panel" aria-labelledby="form-title">
+      <h2 id="form-title">Nuevo país</h2>
+      <form id="pais-form">
+        <div class="field">
+          <label for="pais-descripcion">Descripción</label>
+          <input id="pais-descripcion" name="pais_descripcion" type="text" placeholder="Ej. Argentina" required>
+        </div>
+        <div class="form-actions">
+          <button id="submit-button" type="submit">Crear país</button>
+          <button id="cancel-button" class="secondary" type="button" hidden>Cancelar</button>
+        </div>
+      </form>
+      <p id="notice" class="notice" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="panel" aria-labelledby="list-title">
+      <div class="table-heading">
+        <h2 id="list-title">Países registrados</h2>
+        <span id="count" class="count"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">ID</th><th scope="col">País</th><th scope="col">Acciones</th></tr>
+          </thead>
+          <tbody id="pais-list"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.querySelector("#pais-form");
+    const input = document.querySelector("#pais-descripcion");
+    const list = document.querySelector("#pais-list");
+    const notice = document.querySelector("#notice");
+    const submitButton = document.querySelector("#submit-button");
+    const cancelButton = document.querySelector("#cancel-button");
+    const count = document.querySelector("#count");
+    let editingId = null;
+    let countries = [];
+
+    function showNotice(message, success) {
+      notice.textContent = message;
+      notice.classList.toggle("success", Boolean(success));
+    }
+
+    function resetForm() {
+      editingId = null;
+      form.reset();
+      document.querySelector("#form-title").textContent = "Nuevo país";
+      submitButton.textContent = "Crear país";
+      cancelButton.hidden = true;
+    }
+
+    async function request(url, options) {
+      const response = await fetch(url, options);
+      if (response.status === 204) return null;
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "No se pudo completar la solicitud.");
+      return result;
+    }
+
+    function renderCountries() {
+      list.replaceChildren();
+      count.textContent = `${countries.length} ${countries.length === 1 ? "país" : "países"}`;
+
+      if (countries.length === 0) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 3;
+        cell.className = "empty";
+        cell.textContent = "Todavía no hay países registrados.";
+        row.append(cell);
+        list.append(row);
+        return;
+      }
+
+      countries.forEach((country) => {
+        const row = document.createElement("tr");
+        const idCell = document.createElement("td");
+        const nameCell = document.createElement("td");
+        const actionsCell = document.createElement("td");
+        const actions = document.createElement("div");
+        const editButton = document.createElement("button");
+        const deleteButton = document.createElement("button");
+
+        idCell.textContent = country.pais_id;
+        nameCell.textContent = country.pais_descripcion;
+        actions.className = "row-actions";
+        editButton.type = "button";
+        editButton.className = "secondary";
+        editButton.textContent = "Editar";
+        editButton.addEventListener("click", () => {
+          editingId = country.pais_id;
+          input.value = country.pais_descripcion;
+          document.querySelector("#form-title").textContent = "Editar país";
+          submitButton.textContent = "Guardar cambios";
+          cancelButton.hidden = false;
+          showNotice("", false);
+          input.focus();
+        });
+        deleteButton.type = "button";
+        deleteButton.className = "danger";
+        deleteButton.textContent = "Eliminar";
+        deleteButton.addEventListener("click", () => removeCountry(country));
+        actions.append(editButton, deleteButton);
+        actionsCell.append(actions);
+        row.append(idCell, nameCell, actionsCell);
+        list.append(row);
+      });
+    }
+
+    async function loadCountries() {
+      try {
+        countries = await request("/api/paises");
+        renderCountries();
+      } catch (error) {
+        showNotice(error.message, false);
+      }
+    }
+
+    async function removeCountry(country) {
+      if (!window.confirm(`¿Eliminar ${country.pais_descripcion}?`)) return;
+      try {
+        await request(`/api/paises/${country.pais_id}`, { method: "DELETE" });
+        if (editingId === country.pais_id) resetForm();
+        showNotice("País eliminado.", true);
+        await loadCountries();
+      } catch (error) {
+        showNotice(error.message, false);
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const description = input.value.trim();
+      if (!description) {
+        showNotice("La descripción es obligatoria.", false);
+        input.focus();
+        return;
+      }
+
+      submitButton.disabled = true;
+      try {
+        const editing = editingId !== null;
+        await request(editing ? `/api/paises/${editingId}` : "/api/paises", {
+          method: editing ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pais_descripcion: description })
+        });
+        resetForm();
+        showNotice(editing ? "País actualizado." : "País creado.", true);
+        await loadCountries();
+      } catch (error) {
+        showNotice(error.message, false);
+      } finally {
+        submitButton.disabled = false;
+      }
+    });
+
+    cancelButton.addEventListener("click", () => {
+      resetForm();
+      showNotice("", false);
+    });
+
+    loadCountries();
+  </script>
+</body>
+</html>
